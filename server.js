@@ -48,6 +48,6 @@ const server=http.createServer(async(req,res)=>{
  }
  if(req.method!=='GET'){send(405,{error:'Method not allowed'});return}
  const pathname=decodeURIComponent((req.url||'/').split('?')[0]);const name=pathname==='/'?'/index.html':pathname;
- if(!['/coach.html','/studio.js','/rounds.js','/index.html','/app.js','/style.css','/learning-core.js','/learning-memory.js','/daily-english-history.json'].includes(name)){send(404,{error:'Not found'});return}
+ if(!['/reader.html','/reader.js','/reader.css','/coach.html','/studio.js','/rounds.js','/index.html','/app.js','/style.css','/learning-core.js','/learning-memory.js','/daily-english-history.json'].includes(name)){send(404,{error:'Not found'});return}
  try{const f=path.join(root,'public',name);const content=await fs.readFile(f);res.writeHead(200,{'content-type':types[path.extname(f)]||'application/octet-stream'});res.end(content)}catch{send(404,{error:'Not found'})}
 });server.listen(port,'127.0.0.1',()=>console.log(`Daily English running at http://localhost:${port}`));

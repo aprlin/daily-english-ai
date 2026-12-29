@@ -56,6 +56,36 @@ async function main(){
     await page.click('[data-session="1"]')
     await page.getByText('Handled the change').waitFor()
     console.log('Browser recovery, conversation and backup passed')
+    let loads=0
+    await page.route('**/api/coach/library',route=>{
+      loads++
+      if(loads===3)return route.fulfill({status:502,json:{error:'Offline'}})
+      return route.fulfill({json:{entries:[
+        {id:'one',i:0,kind:0,title:'Article '+loads,cat:'Topic',cue:'提示',text:'First sentence. Second sentence.'},
+        {id:'two',i:1,kind:1,title:'Read me',text:'Read me',cat:'Phrases',cue:'提示',due:'2020-01-01'}
+      ]}})
+    })
+    await page.goto('/reader.html')
+    await page.locator('.hero').getByText('Article 1').waitFor()
+    await page.click('.hero')
+    await page.click('#hide')
+    await page.click('#show')
+    await page.click('.save')
+    await page.reload()
+    await page.locator('.hero').getByText('Article 2').waitFor()
+    await page.click('[data-tab="3"]')
+    assert.equal(await page.textContent('#count'),'1 条')
+    await page.click('#refresh')
+    await page.getByText('无法读取 Tracker').waitFor()
+    assert.equal(await page.locator('.open').count(),0)
+    await page.click('#refresh')
+    await page.getByText('Article 4',{exact:true}).waitFor()
+    await page.click('[data-tab="4"]')
+    await page.click('.open')
+    await page.click('#show')
+    await page.click('[data-rate="1"]')
+    assert.equal(await page.textContent('#count'),'0 条')
+    console.log('Library refresh, recovery, saved items and recall passed')
   }finally{await browser?.close();server.kill()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

@@ -70,3 +70,9 @@ Browser validation for v1.4 confirmed the simplified home layout, resuming prior
 ## Public source distribution
 
 This repository includes generic starter examples with no learning progress and an empty history dataset. Personal imported history, browser storage, backups and API keys are excluded. Existing users retain their local data when updating on the same browser and origin; export a backup before upgrading.
+
+## Mobile reading library
+
+Choose **Reading library** from the journal or speaking page. The local server uses the existing Google OAuth configuration and spreadsheet ID. No signing key or OpenAI key is needed for reading. Each open, return to the foreground, or manual refresh requests a fresh read of Free Talk Archive, Advanced Conversation, Review Queue, Personal Error Bank and Review Log. The reader keeps no offline copy of the content. A failed refresh clears the view and offers retry.
+
+Search articles, phrases and practice records in English or Chinese. Use the bookmark, hide/reveal and self-review controls to practice. Bookmarks and self-review dates stay in this browser, separate from official Tracker scores and journal exports. Spoken playback uses browser speech synthesis and may use an online voice. The loopback server is private to the device running Node. A separate phone needs an authenticated private connection to that server.

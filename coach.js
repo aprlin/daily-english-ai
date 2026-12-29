@@ -1,3 +1,4 @@
+import {readLibrary} from './library.js'
 import {createHmac} from 'node:crypto'
 import {tracks,nextStep} from './public/rounds.js'
 import {reviewDate,schedule,dateToday,read,due,sheets,sync} from './tracker.js'
@@ -54,6 +55,7 @@ export function makeEvent(session,report,date,next){
   return {key,rows,item,revision,date,passed:mode==='C'&&report.Recall.startsWith('Pass ')}
 }
 export async function coach(path,body){
+  if(path==='/api/coach/library')return readLibrary(await sheets())
   if(path==='/api/coach/tracker'){
     const state=await read(await sheets())
     return {checkpoint:state.checkpoint,last:state.log.length===1?[]:[reviewDate(state.log.at(-1)[0]),state.log.at(-1)[1]],items:due(state,dateToday()),revision:state.revision,
