@@ -15,7 +15,7 @@ test('targets and turn boundaries',()=>{
   }
 })
 const grade={rating:'Pass',evidence:'clear'}
-const feedback={summary:'Useful detail',English:grade,Logic:grade,Fluency:grade,Transfer:grade}
+const feedback={progress:'More detail',Recall:grade,summary:'Useful detail',English:grade,Logic:grade,Fluency:grade,Transfer:grade}
 test('typed text never receives a spoken rating or untested transfer',()=>{
   const report=normalizeFeedback(feedback,'A')
   assert.equal(report.Fluency,'N/A')
@@ -43,10 +43,10 @@ async function fixture(){
   let writes=0
   const decode=r=>r.values.map(v=>v.userEnteredValue.stringValue)
   const api=async(path,requests)=>{
-    if(path.startsWith('/values'))return {valueRanges:[queue,log,[['rules']],[['style']]].map(values=>({values}))}
+    if(path.startsWith('/values'))return {valueRanges:[queue,log,[['Review cadence','1/3/7/14-day reviews; after a miss retry next day'],['Day 30 retention','After successful Day 14 review, schedule Day 30']],[['style']]].map(values=>({values:structuredClone(values)}))}
     if(path.startsWith('?'))return {sheets:['Review Queue','Review Log'].map((title,sheetId)=>({properties:{title,sheetId}}))}
     writes++
-    const [guard,append,patch]=requests
+    const [guard,append,,patch]=requests
     assert.ok(guard.addNamedRange.namedRange.namedRangeId)
     log.push(...append.appendCells.rows.map(decode))
     queue[1].splice(5,3,...decode(patch.updateCells.rows[0]))
@@ -75,5 +75,14 @@ test('reject stale queue, unsigned writes and unverified updates',async()=>{
   await assert.rejects(sync((path,batch)=>batch?{}:f.api(path),f.event))
   f.queue[1][1]='updated'
   await assert.rejects(sync(f.api,f.event))
+  assert.equal(f.count(),0)
+})
+
+test('a row changed between metadata lookup and write is never patched',async()=>{
+  const f=await fixture()
+  await assert.rejects(sync(async(path,batch)=>{
+    if(path.startsWith('?'))f.queue[1][6]='2027-03-01'
+    return f.api(path,batch)
+  },f.event),/changed during sync/)
   assert.equal(f.count(),0)
 })

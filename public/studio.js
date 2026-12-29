@@ -1,7 +1,6 @@
-import {tracks,scenes,recommend} from './rounds.js'
+import {tracks,scenes,recommend,readSpeaking,speakingKey as key} from './rounds.js'
 const $=id=>document.getElementById(id)
-const key='daily-speaking-v2'
-const state=JSON.parse(localStorage.getItem(key)||'{"sessions":[],"time":{}}')
+const state=readSpeaking(localStorage)
 const save=()=>localStorage.setItem(key,JSON.stringify(state))
 const today=()=>new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Los_Angeles'}).format(new Date())
 const escape=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
@@ -60,7 +59,7 @@ function sync(){
 }
 function home(){
   const seconds=state.time[today()]||{}
-  const suggestion=recommend(seconds)
+  const suggestion=recommend(seconds,Boolean(tracker?.items.length))
   const cards=Object.entries(tracks).map(([k,[label,percent]])=>
     `<button data-mode="${k}" aria-pressed="${k===mode}"><small>${k} · ${percent}%</small><strong>${label}</strong>${Math.floor((seconds[k]||0)/60)} min today</button>`).join('')
   const setup=mode==='C'? `<label>Due first <select id="review">${(tracker?.items||[]).map((r,i)=>`<option value="${i}">${escape(r.due)} · ${escape(r.id)}</option>`).join('')}</select></label>
@@ -81,6 +80,8 @@ function exercise(s){
   const index=s.turns.length-Number(s.pending)
   const header=`<button id="back">← All sessions</button><p class="eyebrow">${name}</p>`
   if(s.report)return header+`<h1>Debrief</h1><p>${escape(s.report.summary)}</p>
+    ${s.report.progress?`<h2>Across turns</h2><p>${escape(s.report.progress)}</p>`:''}
+    ${s.report.Recall?`<h2>Independent recall</h2><p>${escape(s.report.Recall)}</p>`:''}
     <dl>${['Logic','English','Fluency','Transfer'].map(k=>`<dt>${k}</dt><dd>${escape(s.report[k])}</dd>`).join('')}</dl>
     <p>Text only · Spoken fluency and pronunciation unassessed.</p>
     <details><summary>Read your responses</summary>${s.turns.map(t=>`<strong>${escape(t.prompt)}</strong><p>${escape(t.answer)}</p>`).join('')}</details>

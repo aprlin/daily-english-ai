@@ -1,6 +1,6 @@
 import {createHmac} from 'node:crypto'
 import {tracks,nextStep} from './public/rounds.js'
-import {schedule,dateToday,read,due,sheets,sync} from './tracker.js'
+import {reviewDate,schedule,dateToday,read,due,sheets,sync} from './tracker.js'
 
 const instructions={
   develop:'Ask one brief natural follow-up about a specific point to deepen the idea. No hints or corrections.',
@@ -20,8 +20,15 @@ export function normalizeFeedback(result,mode){
       continue
     }
     const score=result[field]
-    if(!labels.includes(score?.rating)||typeof score.evidence!=='string') throw Error('Invalid evaluation')
+    if(!labels.includes(score?.rating)||typeof score.evidence!=='string'||!score.evidence.trim()) throw Error('Invalid evaluation')
     report[field]=score.rating+' — '+score.evidence
+  }
+  if(mode==='C'){
+    if(!labels.includes(result.Recall?.rating)||typeof result.Recall.evidence!=='string'||!result.Recall.evidence.trim())throw Error('Missing recall')
+    report.Recall=result.Recall.rating+' — '+result.Recall.evidence
+  }else{
+    if(typeof result.progress!=='string'||!result.progress.trim())throw Error('Missing turn comparison')
+    report.progress=result.progress
   }
   return report
 }
@@ -41,15 +48,15 @@ export function makeEvent(session,report,date,next){
   const rows=turns.map(({prompt,answer,day},i)=>{
     const final=i===turns.length-1
     return [day,'Coach '+mode+' / '+tracks[mode][2][i],item?.id||'',prompt,answer,
-      final?report.summary:'',i===0?report.English:'',mode==='B'&&final?report.Transfer:'',next,
-      [final?JSON.stringify(report):'Deferred feedback',mode==='B'&&i===1?'Coached':'Unprompted','Cycle complete',marker].join(' | ')]
+      final?report.summary:'',mode==='C'?report.Recall:'',mode==='B'&&final?report.Transfer:'',next,
+      [final?JSON.stringify(report):'Deferred feedback',mode==='B'&&i===1?'Coached':'Unprompted',...(item?.mastered&&/^(Partial|Needs work)/.test(report.Recall)?['Retention miss']:[]),'Cycle complete',marker].join(' | ')]
   })
-  return {key,rows,item,revision,date,passed:report.English.startsWith('Pass ')}
+  return {key,rows,item,revision,date,passed:mode==='C'&&report.Recall.startsWith('Pass ')}
 }
 export async function coach(path,body){
   if(path==='/api/coach/tracker'){
     const state=await read(await sheets())
-    return {checkpoint:state.checkpoint,last:state.log.at(-1).slice(0,2),items:due(state,dateToday()),revision:state.revision,
+    return {checkpoint:state.checkpoint,last:state.log.length===1?[]:[reviewDate(state.log.at(-1)[0]),state.log.at(-1)[1]],items:due(state,dateToday()),revision:state.revision,
       writable:Boolean(process.env.COACH_SIGNING_KEY)}
   }
   if(path==='/api/coach/sync'){
@@ -68,18 +75,19 @@ export async function coach(path,body){
     if(typeof prompt!=='string'||!prompt.trim()||prompt.length>3000) throw Error('Invalid reply')
     return {prompt}
   }
-  let row
+  let row,policy
   if(item){
     const state=await read(await sheets())
     const match=due(state,dateToday()).find(r=>r.id===item.id&&r.revision===item.revision)
-    if(!match||match.extra!==item.extra||match.prompt!==turns[0].prompt||revision!==state.revision) throw Error('Review changed')
+    if(!match||reviewDate(turns[0].day)!==turns[0].day||turns[0].day<match.due||turns[0].day>dateToday()||match.mastered!==item.mastered||match.extra!==item.extra||match.prompt!==turns[0].prompt||revision!==state.revision) throw Error('Review changed')
+    policy=state.policy
     row=state.queue.find(r=>r[0]===item.id)
   }
-  const result=await ai(`Give concise final feedback. Return summary (one strength, one useful change, optional natural phrasing, under 65 words), Logic and English, plus Transfer for B. Each dimension is {"rating":"Pass|Partial|Needs work|N/A","evidence":"brief specific observation"}. Assess FIRST answer for main point, relevance and coherence (Logic), accuracy and natural construction (English). For historical recall English Pass requires independent recall of the target, distinguish natural alternatives. Separate coached retries from first attempts. For B assess Transfer only on independent use in the final new context. Mention any observed unprompted reuse. Never invent evidence.`,{mode,turns,target:row?.[1]})
+  const result=await ai(`Give concise final feedback. Return summary (one strength, one useful change, optional natural phrasing, under 65 words), Logic and English, plus Transfer for B. Each dimension is {"rating":"Pass|Partial|Needs work|N/A","evidence":"brief specific observation"}. Assess FIRST answer for main point, relevance and coherence (Logic), accuracy and natural construction (English). For C, assess English quality independently and return a separate Recall rating and evidence in the same shape. Recall Pass requires independent target recall. A natural alternative alone is not a recall pass. For A/B/D also return progress as a nonempty string citing specific changes across turns. For A compare initial detail and coherence with the independent final retelling. For B contrast the coached retry with independent transfer. For D assess responsiveness to the follow-up and handling of the unexpected turn. Include later-turn evidence in Logic and English while distinguishing initial performance. Separate coached retries from first attempts. For B assess Transfer only on independent use in the final new context. Mention any observed unprompted reuse. Never invent evidence.`,{mode,turns,target:row?.[1]})
   const report=normalizeFeedback(result,mode)
   const date=turns.at(-1).day
-  const update=row&&!report.English.startsWith('N/A')?schedule(row,report.English.startsWith('Pass '),date,item.extra):null
-  const next=update?.[1]||''
+  const update=row&&!report.Recall.startsWith('N/A')?schedule(row,report.Recall.startsWith('Pass '),date,item.extra,policy):null
+  const next=reviewDate(update?.[1])
   if(!revision||!process.env.COACH_SIGNING_KEY||row&&!next) return {report}
   const event=makeEvent(body,report,date,next)
   event.update=update

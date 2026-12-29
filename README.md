@@ -7,7 +7,9 @@ Run Node 20+ with `npm start`, then open http://localhost:3000 and choose **Open
 - C · Historical review (25%) reads due Chinese prompts from the Unified Review Tracker, oldest first. The independent day-two check uses the earliest single-ID log date and preserves a future schedule on success.
 - D · Conversation Flow (15%) plays three turns before feedback. Choose social, workplace or everyday settings.
 
-Targets use approximate visible exercise time on this browser, including thinking time. No minimum quota. Speak aloud and type or dictate your response. Only text reaches the model. Fluency is N/A. Transfer is rated only in B. Sessions, pending receipts and drafts live in separate browser storage outside the legacy journal export. Use one tab. Avoid clearing storage before sync.
+Targets use approximate visible exercise time on this browser, including thinking time. No minimum quota. Speak aloud and type or dictate your response. Only text reaches the model. Fluency is N/A. Transfer is rated only in B. Settings exports include speaking sessions, pending receipts, drafts and daily time. Restore adds missing sessions by ID, keeps local drafts and uses the higher daily time for each mode. Older journal backups still work. Treat backups as private. Suggestions skip C when no verified item is due.
+
+Feedback compares the opening with the independent retelling in A, coached and independent attempts in B, and responses to both follow-ups in D. Only C fills Recall Result. A natural alternative may earn good English feedback while missing the recall target. Use one tab. Avoid clearing storage before sync.
 
 ## Private server configuration
 
@@ -21,9 +23,9 @@ The Tracker is authoritative. Check the checkpoint and latest log before startin
 
 After feedback, **Sync responses to Tracker** commits the actual turns to Review Log. Only scored C reviews update Review Queue F–H, using 1/3/7/14/30 days and next-day retries. Mastery statuses remain unchanged. No automatic promotions, new expression IDs, archive edits or checkpoint changes. Original recall and independent transfer require separate evidence.
 
-Each session uses a signed receipt and a unique Coach_ named range on the log header in the same Sheets batch as its writes. Keep those ranges for deduplication. Retry an uncertain write from the same session. The app checks source revisions and verifies written values. Sheets lacks row-level compare-and-swap, so avoid simultaneous edits or sorting during sync. If verification fails, inspect the log and queue before further practice.
+Each session uses a signed receipt and a unique Coach_ named range on the log header in the same Sheets batch as its writes. Each scored C update also reserves a Review_ range for the original queue revision. Keep both ranges for deduplication. The app checks the Tracker cadence against the supported intervals before scheduling. It accepts native Sheets dates, literal ISO and US month/day/year dates, and numeric or day-labelled stages. Unsupported scheduled dates, stages and conflicting cadence rules stop scheduling. Retry an uncertain write from the same session. The app checks source revisions and verifies written values. Sheets lacks row-level compare-and-swap, so avoid simultaneous edits or sorting during sync. If verification fails, inspect the log and queue before further practice.
 
-Run `npm test` for offline tests. Test OAuth and sync on a disposable copy with matching headers before enabling production writes.
+Run `npm test` for offline tests. With Chrome installed and playwright-core available to Node, run `node scripts/browser-smoke.cjs` for isolated session recovery, simulated conversation and backup restoration. Test OAuth and sync on a disposable copy with matching headers before enabling production writes.
 
 ## Earlier journal features and release notes
 
