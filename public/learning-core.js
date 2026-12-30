@@ -1,6 +1,6 @@
 // Pure data operations shared by browser and Node tests. No browser globals.
 export const DAY=86400000;
-export const INTERVALS=[1,3,7,14];
+export const INTERVALS=[1,3,7,14,30];
 export const MIX={oldReview:40,contextualTransfer:30,newExpressions:20,errorRepair:10};
 export const normalize=s=>String(s??'').trim().replace(/\s+/g,' ').replace(/[.!?]+$/,'').toLowerCase();
 export const exact=(a,b)=>normalize(a)===normalize(b);
@@ -50,7 +50,7 @@ export function reviewQueue(items,now=Date.now(),limit=20){const due=[],unschedu
  // Mix topic groups round-robin to prevent one category from monopolizing catch-up.
  due.sort((a,b)=>b.overdueDays-a.overdueDays||(reviewDate(a)-reviewDate(b)));
  const result=[];let lastCategory=null,run=0;while(due.length&&result.length<limit){let idx=due.findIndex(x=>(x.category||x.topic||'general')!==lastCategory||run<2);if(idx<0)idx=0;const [x]=due.splice(idx,1);const cat=x.category||x.topic||'general';run=cat===lastCategory?run+1:1;lastCategory=cat;result.push(x)}return {due:result,unscheduled:unscheduled.sort((a,b)=>String(a.title).localeCompare(String(b.title))),totalDue:result.length+due.length};}
-export function advanceReview(item,correct,now=Date.now()){const x=structuredClone(item),step=correct?Math.min((x.reviewStep||0)+1,3):0;const next=now+INTERVALS[step]*DAY;x.reviewStep=step;x.due=next;x.lastReviewedAt=new Date(now).toISOString();x.nextReviewAt=new Date(next).toISOString();x.reviewHistory=[...(x.reviewHistory||[]),{at:x.lastReviewedAt,correct,step,nextReviewAt:x.nextReviewAt,source:'Local review'}];return x;}
+export function advanceReview(item,correct,now=Date.now()){const x=structuredClone(item),step=correct?Math.min((x.reviewStep||0)+1,INTERVALS.length-1):0;const next=now+INTERVALS[step]*DAY;x.reviewStep=step;x.due=next;x.lastReviewedAt=new Date(now).toISOString();x.nextReviewAt=new Date(next).toISOString();x.reviewHistory=[...(x.reviewHistory||[]),{at:x.lastReviewedAt,correct,step,nextReviewAt:x.nextReviewAt,source:'Local review'}];return x;}
 export function dailyPlan(items,now=Date.now(),slots=10,history=[]){const queue=reviewQueue(items,now,500);const quotas={oldReview:Math.round(slots*.4),contextualTransfer:Math.round(slots*.3),newExpressions:Math.round(slots*.2)};quotas.errorRepair=slots-quotas.oldReview-quotas.contextualTransfer-quotas.newExpressions;const recently=history.slice(-3).map(x=>x.id);const reviews=queue.due.filter(x=>!recently.includes(x.id)).concat(queue.due.filter(x=>recently.includes(x.id))).slice(0,quotas.oldReview);return {mix:MIX,quotas,reviews,unscheduledCount:queue.unscheduled.length,backlogCount:queue.totalDue,topics:[...new Set(reviews.map(x=>x.category||x.topic||'general'))]};}
 
 // Catch-up categorization never infers missing review dates.

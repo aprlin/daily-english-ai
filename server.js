@@ -1,3 +1,4 @@
+import {coach} from './coach.js';
 import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -18,6 +19,20 @@ const materialCandidate={type:'object',properties:Object.fromEntries(['text','or
 const materialFormat={type:'json_schema',json_schema:{name:'review_learning_material',strict:true,schema:{type:'object',properties:{summary:{type:'string'},correctedText:{type:'string'},candidates:{type:'array',items:materialCandidate}},required:['summary','correctedText','candidates'],additionalProperties:false}}};
 const server=http.createServer(async(req,res)=>{
  const send=(status,obj)=>{res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store'});res.end(JSON.stringify(obj))};
+ if(req.url.startsWith('/api/coach/')){
+  const host=req.headers.host
+  if(req.method!=='POST'||!/^localhost(:[0-9]+)?$|^127\.0\.0\.1(:[0-9]+)?$/.test(host)
+    ||req.headers.origin!=='http://'+host||req.headers['content-type']!=='application/json'){
+    send(403,{error:'Use the local app'});return
+  }
+  try{
+   let raw=''
+   req.setEncoding('utf8')
+   for await(const part of req){raw+=part;if(raw.length>90000){send(413,{error:'Too large'});return}}
+   send(200,await coach(req.url,JSON.parse(raw)))
+  }catch{send(502,{error:'Could not verify this request. Check server configuration and Tracker changes.'})}
+  return
+ }
  if(['/api/feedback','/api/analyze-material'].includes(req.url)&&req.method==='POST'){
   const material=req.url==='/api/analyze-material';
   let raw='';for await(const chunk of req){raw+=chunk;if(raw.length>90000){send(413,{error:'Request too large'});return}}
@@ -33,6 +48,6 @@ const server=http.createServer(async(req,res)=>{
  }
  if(req.method!=='GET'){send(405,{error:'Method not allowed'});return}
  const pathname=decodeURIComponent((req.url||'/').split('?')[0]);const name=pathname==='/'?'/index.html':pathname;
- if(!['/index.html','/app.js','/style.css','/learning-core.js','/learning-memory.js','/daily-english-history.json'].includes(name)){send(404,{error:'Not found'});return}
+ if(!['/reader.html','/reader.js','/reader.css','/coach.html','/studio.js','/rounds.js','/index.html','/app.js','/style.css','/learning-core.js','/learning-memory.js','/daily-english-history.json'].includes(name)){send(404,{error:'Not found'});return}
  try{const f=path.join(root,'public',name);const content=await fs.readFile(f);res.writeHead(200,{'content-type':types[path.extname(f)]||'application/octet-stream'});res.end(content)}catch{send(404,{error:'Not found'})}
-});server.listen(port,()=>console.log(`Daily English running at http://localhost:${port}`));
+});server.listen(port,'127.0.0.1',()=>console.log(`Daily English running at http://localhost:${port}`));
